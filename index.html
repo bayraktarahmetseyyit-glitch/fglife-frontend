@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FG:Life | Dijital Yaşam Ekosistemi</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root { --bg-color: #121212; --primary: #ff5bc3; --secondary: #8a2be2; --accent: #00ff88; --panel-bg: rgba(255, 255, 255, 0.05); --sidebar-bg: rgba(0, 0, 0, 0.7); }
+        body.theme-ocean { --bg-color: #0f172a; --primary: #38bdf8; --secondary: #3b82f6; --accent: #facc15; }
+        body.theme-nature { --bg-color: #14532d; --primary: #4ade80; --secondary: #166534; --accent: #fef08a; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-color); color: #fff; min-height: 100vh; overflow-x: hidden; position: relative; transition: background-color 0.5s; }
+
+        .circle { position: fixed; border-radius: 50%; filter: blur(90px); z-index: -1; transition: 0.5s; }
+        .circle-pink { width: 450px; height: 450px; background-color: var(--primary); top: -15%; left: -10%; }
+        .circle-purple { width: 550px; height: 550px; background-color: var(--secondary); bottom: -20%; right: -10%; }
+
+        #landingScreen { display: block; }
+        .top-header { padding: 40px 20px 20px 20px; position: relative; }
+        .site-summary { text-align: center; margin: 0 auto; max-width: 900px; padding: 20px; }
+        .site-summary h1 { color: var(--primary); font-size: 4rem; margin-bottom: 10px; font-weight: bold; letter-spacing: 2px; }
+        .site-summary h2 { color: #fff; font-size: 1.8rem; margin-bottom: 20px; font-weight: 300; }
+        .site-summary p { color: #dcdcdc; font-size: 1.1rem; line-height: 1.8; margin-bottom: 15px; }
+        
+        .login-btn-container { position: absolute; top: 40px; right: 50px; z-index: 20; }
+        .login-btn { background: transparent; color: var(--accent); border: 2px solid var(--accent); padding: 10px 25px; border-radius: 30px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .login-btn:hover { background: var(--accent); color: #121212; }
+        
+        .lang-btn { position: absolute; top: 40px; left: 50px; z-index: 20; background: var(--panel-bg); color: #fff; border: 1px solid var(--primary); padding: 10px 20px; border-radius: 30px; font-weight: bold; cursor: pointer; transition: 0.3s; backdrop-filter: blur(5px); }
+        .lang-btn:hover { background: var(--primary); color: #121212; }
+
+        #loginBox { position: absolute; top: 60px; right: 0; width: 300px; background: rgba(25, 25, 25, 0.95); backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 25px; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .input-group { margin-bottom: 15px; text-align: left;}
+        .input-group input, .input-group select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #555; background: rgba(0,0,0,0.5); color: white; outline: none; }
+        .submit-btn { width: 100%; background: var(--secondary); color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; margin-top:10px; }
+        .submit-btn:hover { background: var(--primary); }
+
+        .landing-main { display: flex; flex-direction: column; align-items: center; margin-top: 20px; padding-bottom: 50px; }
+        .pricing-container { display: flex; gap: 30px; margin-bottom: 40px; flex-wrap: wrap; justify-content: center; }
+        .pricing-card { background: var(--panel-bg); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 30px; width: 340px; cursor: pointer; transition: 0.3s; text-align: center; position: relative;}
+        .pricing-card:hover { transform: translateY(-10px); border-color: var(--primary); box-shadow: 0 10px 30px rgba(255, 91, 195, 0.2); }
+        .pricing-card h2 { color: #fff; font-size: 1.5rem; margin-bottom: 10px; }
+        .pricing-card .price { font-size: 3rem; color: var(--primary); font-weight: bold; margin-bottom: 20px; }
+        .features-list { font-size: 0.95rem; color: #ccc; line-height: 1.8; list-style-type: none; text-align: left; margin-bottom: 20px; }
+        .features-list li::before { content: '✓'; color: var(--accent); margin-right: 8px; font-weight: bold; }
+        .highlight-feature { color: var(--accent); font-weight: bold; }
+
+        #appContainer { display: none; height: 100vh; width: 100vw; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(5px); z-index: 50; position: fixed; top: 0; left: 0; }
+        .sidebar { width: 280px; background: var(--sidebar-bg); border-right: 1px solid rgba(255,255,255,0.1); padding: 30px 20px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+        .sidebar-logo { color: var(--primary); font-size: 2rem; font-weight: bold; text-align: center; margin-bottom: 20px; letter-spacing: 2px; }
+        .sidebar-btn { background: transparent; color: #dcdcdc; border: 1px solid transparent; padding: 12px 15px; text-align: left; border-radius: 10px; cursor: pointer; transition: 0.3s; font-size: 15px; display:flex; justify-content: space-between; align-items:center; }
+        .sidebar-btn:hover, .sidebar-btn.active { background: rgba(255,255,255,0.1); color: #fff; border-color: var(--secondary); }
+        .sidebar-bottom { margin-top: auto; padding-top: 10px;}
+
+        .main-content { flex: 1; padding: 40px; overflow-y: auto; position: relative; }
+        .glass-panel { background: var(--panel-bg); backdrop-filter: blur(15px); border-radius: 20px; padding: 40px; border: 1px solid rgba(255,255,255,0.1); display: none; }
+        .glass-panel.active { display: block; }
+        
+        #autoSaveIndicator { position: fixed; bottom: 30px; right: 30px; background: var(--accent); color: #121212; padding: 12px 25px; border-radius: 50px; font-weight: bold; font-size: 14px; opacity: 0; transition: 0.4s ease; z-index: 9999; box-shadow: 0 10px 20px rgba(0, 255, 136, 0.4); pointer-events: none; transform: translateY(20px); }
+        #autoSaveIndicator.show { opacity: 1; transform: translateY(0); }
+
+        .btn-primary { background: var(--secondary); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.3s;}
+        .btn-primary:hover { background: var(--primary); }
+
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; align-items: center; }
+        .form-row label { width: 150px; color: #ccc; font-weight: bold; }
+        .form-control { flex: 1; padding: 10px; border-radius: 5px; background: rgba(0,0,0,0.5); border: 1px solid var(--secondary); color: white; }
+        .search-result-item { background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px; margin-bottom: 10px; cursor: pointer; border-left: 4px solid var(--accent); transition: 0.3s; }
+        .search-result-item:hover { background: rgba(255,255,255,0.2); }
+
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 15px; }
+        .nav-month-btn { background: #333; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        #currentMonthYear { color: var(--accent); font-size: 1.8rem; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+        .day-name { text-align: center; color: var(--primary); font-weight: bold; padding-bottom: 10px; }
+        .calendar-day { background: rgba(255,255,255,0.1); padding: 20px 10px; text-align: center; border-radius: 8px; cursor: pointer; transition: 0.3s; font-size: 1.1rem; position: relative; }
+        .calendar-day:hover { background: var(--secondary); transform: translateY(-3px); }
+        .calendar-day.empty { background: transparent; cursor: default; }
+        
+        .plan-dot { width: 8px; height: 8px; background-color: var(--accent); border-radius: 50%; margin: 8px auto 0; box-shadow: 0 0 5px var(--accent); }
+        .bday-dot { font-size: 14px; margin-top: 2px; text-shadow: 0 0 10px var(--primary); }
+
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab-btn { background: rgba(0,0,0,0.5); color: white; border: 1px solid var(--secondary); padding: 10px 15px; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+        .tab-btn.active, .tab-btn:hover { background: var(--secondary); }
+        .tab-content { background: rgba(0,0,0,0.3); padding: 25px; border-radius: 12px; display: none; min-height: 300px; }
+        .tab-content.active { display: block; }
+        
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+        .data-table th, .data-table td { border: 1px solid rgba(255,255,255,0.2); word-wrap: break-word; }
+        .data-table th { background: var(--secondary); color: white; padding: 12px 5px; text-align: left; font-size: 13px; }
+        .data-table td { padding: 12px 5px; background: rgba(255,255,255,0.05); color: white; font-size: 13px; vertical-align: top; cursor: text; min-height: 40px; }
+        .data-table td:empty::before { content: "\00a0"; display: block; }
+        .data-table td[contenteditable="true"]:focus { outline: 2px solid var(--accent); background: rgba(255, 255, 255, 0.1); }
+        .delete-btn { color: #ff5555; background: none; border: none; cursor: pointer; font-size: 16px; font-weight: bold; width: 100%; text-align: center; }
+        
+        .action-btn { background: transparent; border: 1px dashed var(--accent); color: var(--accent); padding: 10px 15px; border-radius: 8px; cursor: pointer; margin-top: 15px; width: 100%; font-weight: bold; }
+        .medya-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 15px; margin-top: 15px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+        .preview-img { max-width: 100%; max-height: 300px; border-radius: 8px; display: none; border: 2px solid var(--primary); object-fit: contain; }
+        .del-medya { position: absolute; top: 10px; right: 10px; background: red; color: white; border: none; border-radius: 50%; width: 25px; height: 25px; cursor: pointer; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 100; display: none; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .checkout-modal { background: #ffffff; color: #121212; border-radius: 12px; width: 450px; max-height: 90vh; overflow-y: auto; padding: 35px 30px; text-align: left; box-shadow: 0 20px 50px rgba(0,0,0,0.5); position: relative; }
+        .checkout-modal h3 { color: #1f2937; font-size: 1.4rem; margin-bottom: 5px; font-weight: 700; text-align: center; }
+        .plan-badge { background: rgba(0,255,136,0.1); border: 1px solid #00ff88; color: #047857; padding: 10px; border-radius: 8px; text-align: center; font-weight: bold; margin-bottom: 20px; }
+        .section-title { font-size: 1rem; margin-bottom: 10px; color: #1f2937; border-bottom: 2px solid #f3f4f6; padding-bottom: 5px; font-weight: bold; margin-top: 15px;}
+        
+        .cc-label { display: block; font-size: 0.85rem; color: #4b5563; margin-bottom: 6px; font-weight: bold; }
+        .cc-input { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1rem; color: #1f2937; margin-bottom: 15px; outline: none; transition: border 0.3s; background: #f9fafb;}
+        .row-2 { display: flex; gap: 15px; }
+        .iyzico-btn { width: 100%; background: #0ea5e9; color: white; border: none; padding: 15px; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; }
+        .iyzico-btn:hover { background: #0284c7; }
+        .google-btn { background: white; color: #4b5563; width: 100%; padding: 12px; border-radius: 6px; border: 1px solid #d1d5db; font-weight: bold; cursor: pointer; margin-bottom: 15px; font-size: 15px; transition: 0.3s;}
+        .close-modal { position: absolute; top: 15px; right: 20px; color: white; cursor: pointer; font-size: 20px; }
+        .close-iyzico { color: #9ca3af; }
+        .modal-content { background: rgba(30, 30, 30, 0.95); border: 1px solid var(--secondary); border-radius: 15px; padding: 30px; width: 350px; text-align: center; }
+
+        .chat-container { display: flex; flex-direction: column; height: 400px; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; margin-bottom: 15px; overflow-y: auto; }
+        .chat-bubble { max-width: 80%; padding: 12px 15px; border-radius: 15px; margin-bottom: 10px; line-height: 1.5; font-size: 14px; position: relative; }
+        .ai-msg { background: var(--secondary); color: white; align-self: flex-start; border-bottom-left-radius: 0; }
+        .user-msg { background: rgba(255,255,255,0.15); color: white; align-self: flex-end; border-bottom-right-radius: 0; }
+        .chat-input-wrapper { display: flex; gap: 10px; }
+        .chat-input-wrapper input { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--secondary); background: rgba(0,0,0,0.5); color: white; outline: none; }
+
+        /* === YENİ: MOBİL UYUMLULUK (RESPONSIVE) KODLARI === */
+        @media (max-width: 768px) {
+            .circle { display: none; } /* Telefonda kasmaması için arka plan bulanıklığını gizle */
+            .top-header { padding: 80px 10px 10px 10px; }
+            .lang-btn { top: 15px; left: 15px; padding: 8px 15px; font-size: 12px; }
+            .login-btn-container { top: 15px; right: 15px; }
+            .login-btn { padding: 8px 15px; font-size: 12px; }
+            #loginBox { right: 10px; top: 60px; width: 90%; z-index: 100; }
+            .site-summary h1 { font-size: 2.5rem; }
+            .site-summary h2 { font-size: 1.3rem; }
+            .pricing-card { width: 100%; max-width: 350px; padding: 20px; }
+            
+            #appContainer { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.1); padding: 10px; display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 5px; }
+            .sidebar-logo { width: 100%; margin-bottom: 5px; font-size: 1.5rem; }
+            .sidebar-btn { font-size: 12px; padding: 8px 10px; text-align: center; justify-content: center; flex: 1 1 30%; }
+            .sidebar-bottom { width: 100%; margin-top: 5px; }
+            
+            .main-content { padding: 15px; }
+            .glass-panel { padding: 20px; }
+            .form-row { flex-direction: column; align-items: flex-start; gap: 5px; }
+            .form-row label { width: 100%; }
+            .calendar-grid { gap: 2px; }
+            .calendar-day { padding: 10px 5px; font-size: 0.9rem; }
+            .nav-month-btn { padding: 5px 10px; font-size: 12px; }
+            #currentMonthYear { font-size: 1.2rem; }
+            
+            .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 5px; -webkit-overflow-scrolling: touch; }
+            .tab-btn { white-space: nowrap; font-size: 12px; padding: 8px; }
+            .data-table th, .data-table td { font-size: 11px; padding: 5px; }
+            
+            .checkout-modal, .modal-content { width: 95%; padding: 20px; }
+            .row-2 { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="circle circle-pink"></div>
+    <div class="circle circle-purple"></div>
+
+    <div id="landingScreen">
+        <header class="top-header">
+            <button class="lang-btn" onclick="dilDegistir()" id="langToggleBtn">🌐 EN</button>
+            <div class="login-btn-container"><button class="login-btn" id="loginTopBtn" onclick="document.getElementById('loginBox').style.display='block'">Giriş Yap</button></div>
+            
+            <div class="site-summary">
+                <h1>FG:Life</h1>
+                <h2 id="heroTitle">Yaşamınızın Tamamını Tek Bir Yerden Yönetin</h2>
+                <p id="heroSub">Zamanınızı, enerjinizi ve hedeflerinizi şansa bırakmayın. FG:Life, sıradan bir takvimin ötesine geçerek size özel bir dijital asistan sunar.</p>
+            </div>
+            
+            <div id="loginBox">
+                <h3 style="margin-bottom: 15px; color: var(--primary);" id="loginBoxTitle">Hesabınıza Erişin</h3>
+                <div class="input-group"><input type="email" id="loginEmail" placeholder="E-posta / Email"></div>
+                <div class="input-group"><input type="password" id="loginPass" placeholder="Şifre / Password"></div>
+                <button class="submit-btn" id="loginSubmitBtn" onclick="firebaseGirisYap()">Giriş Yap</button>
+            </div>
+        </header>
+
+        <main class="landing-main">
+            <div class="pricing-container">
+                <div class="pricing-card" onclick="kayitVeOdemeAc('Aylık', 95)">
+                    <h2 id="planMonthlyTitle">Aylık Plan</h2><div class="price">95 ₺</div>
+                    <ul class="features-list">
+                        <li class="t-feat1">Sınırsız Günlük ve Takvim Kullanımı</li>
+                        <li class="t-feat2">Detaylı Gıda ve Antrenman Takibi</li>
+                        <li class="t-feat3">Ders, Harcama ve İş Planlaması</li>
+                        <li class="t-feat4">FG:Life AI (Beta) Erişimi</li>
+                    </ul>
+                    <p style="font-size: 13px; color: var(--primary); font-weight: bold; margin-top: 15px;" class="t-signup">Kayıt Ol ve Öde</p>
+                </div>
+
+                <div class="pricing-card" onclick="kayitVeOdemeAc('Yıllık', 860)">
+                    <h2 id="planYearlyTitle">Yıllık Plan</h2><div class="price">860 ₺</div>
+                    <ul class="features-list">
+                        <li class="highlight-feature" id="t-save">Yıllık 280 ₺ Tasarruf Edin!</li>
+                        <li class="t-feat1">Sınırsız Günlük ve Takvim Kullanımı</li>
+                        <li class="t-feat2">Detaylı Gıda ve Antrenman Takibi</li>
+                        <li class="t-feat3">Ders, Harcama ve İş Planlaması</li>
+                        <li class="t-feat4">FG:Life AI (Beta) Erişimi</li>
+                    </ul>
+                    <p style="font-size: 13px; color: var(--primary); font-weight: bold; margin-top: 15px;" class="t-signup">Kayıt Ol ve Öde</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="checkoutModal" class="modal-overlay">
+        <div class="checkout-modal">
+            <span class="close-modal close-iyzico" onclick="document.getElementById('checkoutModal').style.display='none'">✖</span>
+            <h3 id="checkoutTitle">Kayıt ve Ödeme</h3>
+            <div class="plan-badge" id="checkoutPlanText">Aylık Plan Seçildi - 95 ₺</div>
+            <button class="google-btn" onclick="googleIleOtomatikDoldur()">Google / Test Doldur</button>
+            <h4 class="section-title">1. Hesap Bilgileri</h4>
+            <input type="text" id="regName" class="cc-input" placeholder="Ad Soyad" style="margin-bottom: 10px;">
+            <input type="email" id="regMail" class="cc-input" placeholder="E-posta" style="margin-bottom: 10px;">
+            <input type="password" id="regPass" class="cc-input" placeholder="Şifre" style="margin-bottom: 15px;">
+            <h4 class="section-title">2. iyzico Kart Bilgileri</h4>
+            <input type="text" class="cc-input" placeholder="Kart Üzerindeki İsim" id="ccName">
+            <input type="text" class="cc-input" placeholder="0000 0000 0000 0000" id="ccNum" maxlength="19" oninput="kartFormatla(this)">
+            <div class="row-2"><div style="flex:1;"><input type="text" class="cc-input" placeholder="AA/YY" id="ccExp" maxlength="5" oninput="tarihFormatla(this)"></div><div style="flex:1;"><input type="password" class="cc-input" placeholder="CVV" maxlength="3" id="ccCvv"></div></div>
+            <button class="iyzico-btn" id="payBtn" onclick="firebaseKayitVeOdemeYap()">Kayıt Ol ve Öde</button>
+        </div>
+    </div>
+
+    <div id="goToDateModal" class="modal-overlay">
+        <div class="modal-content" style="position: relative;">
+            <span class="close-modal" onclick="document.getElementById('goToDateModal').style.display='none'">✖</span>
+            <h3 style="color: var(--accent); margin-bottom: 20px;">Tarihe Git</h3>
+            <div><input type="number" id="gtGun" placeholder="Gün" class="form-control" style="width:25%; display:inline;"><input type="text" id="gtAy" placeholder="Ay" class="form-control" style="width:35%; display:inline;"><input type="number" id="gtYil" placeholder="Yıl" class="form-control" style="width:30%; display:inline;" value="2026"></div>
+            <button class="btn-primary" style="width:100%; margin-top:15px;" onclick="tariheGit()">Ara</button>
+        </div>
+    </div>
+
+    <div id="appContainer">
+        <nav class="sidebar">
+            <div class="sidebar-logo">FG:Life</div>
+            <button class="sidebar-btn" id="navProfile" onclick="ekranDegistir('profileView', 'navProfile')">👤 Profilim</button>
+            <button class="sidebar-btn active" id="navCalendar" onclick="ekranDegistir('calendarView', 'navCalendar'); takvimiOlustur();">📅 Takvim</button>
+            <button class="sidebar-btn" onclick="document.getElementById('goToDateModal').style.display='flex'">🔍 Git</button>
+            <button class="sidebar-btn" id="navSearch" onclick="ekranDegistir('searchView', 'navSearch')">🔎 Arama</button>
+            <button class="sidebar-btn" id="navAuto" onclick="ekranDegistir('autoView', 'navAuto')">⚙️ Otomatik</button>
+            <button class="sidebar-btn" id="navPlan" onclick="ekranDegistir('planView', 'navPlan')">➕ Hatırlatıcı</button>
+            <button class="sidebar-btn" id="navTheme" onclick="ekranDegistir('themeView', 'navTheme')">🎨 Tema</button>
+            <button class="sidebar-btn" id="navAI" onclick="ekranDegistir('aiView', 'navAI')" style="color: var(--primary); border-color: var(--primary);">🤖 FG:Life AI</button>
+            <div class="sidebar-bottom"><button class="sidebar-btn" style="width: 100%; color: #ff5555; justify-content:center;" onclick="cikisYap()">🚪 Çıkış</button></div>
+        </nav>
+
+        <main class="main-content">
+            <div id="autoSaveIndicator">Kaydedildi ✓</div>
+
+            <div id="profileView" class="glass-panel">
+                <h2 style="color: var(--primary); margin-bottom: 20px;">Kişisel Bilgilerim</h2>
+                <div class="form-row"><label>Ad Soyad:</label><input class="form-control" type="text" id="profAd"></div>
+                <div class="form-row"><label>E-posta:</label><input class="form-control" type="email" id="profMail" disabled></div>
+                <div class="form-row"><label>Telefon No:</label><input class="form-control" type="tel" id="profTel"></div>
+                <div class="form-row"><label>Cinsiyet:</label><select class="form-control" id="profCinsiyet"><option value="">Belirtmek İstemiyorum</option><option value="Kadin">Kadın</option><option value="Erkek">Erkek</option><option value="Diger">Diğer</option></select></div>
+                <div class="form-row"><label>Doğum Tarihi:</label><input class="form-control" type="date" id="profDogum"></div>
+                <div class="form-row"><label>Kan Grubu:</label><input class="form-control" type="text" id="profKan"></div>
+                <div class="form-row"><label>Boy / Kilo:</label><input class="form-control" type="number" id="profBoy" placeholder="Boy (cm)"><input class="form-control" type="number" id="profKilo" placeholder="Kilo (kg)"></div>
+            </div>
+
+            <div id="calendarView" class="glass-panel active">
+                <div class="calendar-header"><button class="nav-month-btn" onclick="oncekiAy()">← Önceki</button><h2 id="currentMonthYear">...</h2><button class="nav-month-btn" onclick="sonrakiAy()">Sonraki →</button></div>
+                <div class="calendar-grid" id="calendarDays"></div>
+            </div>
+
+            <div id="searchView" class="glass-panel">
+                <h2 style="color: var(--primary); margin-bottom: 20px;">Geçmişte Arama Yap</h2>
+                <div class="form-row"><input type="text" id="searchInput" class="form-control" placeholder="Aranacak kelime..."><select id="searchSort" class="form-control" style="width: 150px; flex: none;"><option value="new">Yeniden Eskiye</option><option value="old">Eskiden Yeniye</option></select><button class="btn-primary" style="margin-top:0; width:auto;" onclick="aramaYap()">Ara</button></div>
+                <div id="searchResults" style="margin-top: 20px;"><p style="color:#aaa;">Sonuçlar burada listelenecek...</p></div>
+            </div>
+
+            <div id="planView" class="glass-panel">
+                <h2 style="color: var(--primary); margin-bottom: 20px;">Hatırlatıcılar & Planlar</h2>
+                <div class="form-row"><label>Tarih:</label><input type="date" id="planTarih" class="form-control"></div>
+                <div class="form-row"><label>Plan/Olay:</label><input type="text" id="planMetin" class="form-control"></div>
+                <button class="btn-primary" onclick="planEkle()">Hatırlatıcı Ekle</button>
+                <div id="planList" style="margin-top:20px;"></div>
+            </div>
+
+            <div id="autoView" class="glass-panel">
+                <h2 style="color: var(--primary); margin-bottom: 20px;">Otomatik Eklemeler</h2>
+                <div class="form-row"><label>Kısım:</label><select id="autoKisim" class="form-control"><option value="isler">Günlük İşler</option><option value="gida">Gıda Takibi</option><option value="ders">Ders Takibi</option><option value="antrenman">Antrenman</option><option value="harcama">Harcama</option></select></div>
+                <div class="form-row"><label>Sıklık:</label><select id="autoSiklik" class="form-control"><option value="hergun">Her Gün</option><option value="haftaici">Hafta İçi</option><option value="haftasonu">Hafta Sonu</option><option value="1">Her Pazartesi</option><option value="2">Her Salı</option><option value="3">Her Çarşamba</option><option value="4">Her Perşembe</option><option value="5">Her Cuma</option></select></div>
+                <div class="form-row"><label>İçerik:</label><input type="text" id="autoMetin" class="form-control"></div>
+                <button class="btn-primary" onclick="otomasyonEkle()">Kaydet</button>
+                <div id="autoList" style="margin-top:20px;"></div>
+            </div>
+
+            <div id="themeView" class="glass-panel">
+                <h2 style="color: var(--primary); margin-bottom: 20px;">Tema Seçimi</h2>
+                <div style="display:flex; gap:15px; flex-wrap:wrap;"><button class="btn-primary" style="background:#8a2be2;" onclick="temaUygula('default')">Klasik Gece</button><button class="btn-primary" style="background:#3b82f6;" onclick="temaUygula('theme-ocean')">Okyanus</button><button class="btn-primary" style="background:#166534;" onclick="temaUygula('theme-nature')">Orman</button></div>
+            </div>
+
+            <div id="aiView" class="glass-panel">
+                <h2 style="color: var(--primary); margin-bottom: 20px;">🤖 FG:Life AI</h2>
+                <div class="chat-container" id="aiChatBox"><div class="chat-bubble ai-msg">Merhaba! Ben FG:Life AI. Şu an Beta aşamasındayım. Beslenme, antrenman veya planların hakkında konuşmak istersen buradayım. (Örn: "Bugün nasılım?" diyebilirsin)</div></div>
+                <div class="chat-input-wrapper"><input type="text" id="aiChatInput" placeholder="Mesaj yaz..." onkeypress="if(event.key === 'Enter') aiSohbetGonder()"><button class="btn-primary" onclick="aiSohbetGonder()">Gönder</button></div>
+            </div>
+
+            <div id="dayDetailsView" class="glass-panel">
+                <button style="background: #333; color: white; padding: 8px 15px; border-radius: 5px; margin-bottom: 20px; border: none; cursor: pointer;" onclick="ekranDegistir('calendarView', 'navCalendar'); takvimiOlustur();">← Geri</button>
+                <h2 id="selectedDateTitle" style="color: var(--accent); margin-bottom: 20px; text-align: center;">...</h2>
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="sekmeDegistir(event, 'gunluk')">Günlük</button><button class="tab-btn" onclick="sekmeDegistir(event, 'gida')">Gıda</button><button class="tab-btn" onclick="sekmeDegistir(event, 'ders')">Ders</button><button class="tab-btn" onclick="sekmeDegistir(event, 'antrenman')">Antrenman</button><button class="tab-btn" onclick="sekmeDegistir(event, 'saglik')">Sağlık</button><button class="tab-btn" onclick="sekmeDegistir(event, 'isler')">İşler</button><button class="tab-btn" onclick="sekmeDegistir(event, 'harcama')">Harcama</button>
+                </div>
+                <div id="gunluk" class="tab-content active"><textarea id="gunlukMetin" style="width:100%; height:120px; background:rgba(0,0,0,0.5); color:white; padding:15px; border-radius:8px; border:none;" placeholder="Bugün neler oldu?"></textarea><div id="gunlukMedyalar"></div><button class="action-btn" onclick="yeniMedyaEkle('gunlukMedyalar')">+ Resim</button></div>
+                <div id="gida" class="tab-content"><table class="data-table"><thead><tr><th>Öğün</th><th>Kalori</th><th>Protein</th><th>Karb.</th><th>Yağ</th><th style="width:40px;">-</th></tr></thead><tbody id="gidaTablosu"></tbody></table><button class="action-btn" onclick="yeniJenerikSatirEkle('gidaTablosu', 5)">+ Ekle</button></div>
+                <div id="ders" class="tab-content"><table class="data-table"><thead><tr><th>Ders Adı</th><th>Süre(Dk)</th><th>Konu</th><th>Soru</th><th>Doğru</th><th>Yanlış</th><th style="width:40px;">-</th></tr></thead><tbody id="dersTablosu"></tbody></table><button class="action-btn" onclick="yeniJenerikSatirEkle('dersTablosu', 6)">+ Ekle</button></div>
+                <div id="antrenman" class="tab-content"><table class="data-table"><thead><tr><th>Hareket</th><th>Set</th><th>Tekrar</th><th style="width:40px;">-</th></tr></thead><tbody id="antrenmanTablosu"></tbody></table><div id="antrenmanMedyalar"></div><div style="display:flex; gap:10px;"><button class="action-btn" onclick="yeniJenerikSatirEkle('antrenmanTablosu', 3)">+ Ekle</button><button class="action-btn" style="border-color: #ff5bc3; color: #ff5bc3;" onclick="yeniMedyaEkle('antrenmanMedyalar')">+ Resim</button></div></div>
+                <div id="saglik" class="tab-content"><table class="data-table saglik-table"><tbody id="saglikTablosu"><tr><th>Saat</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Şeker</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Tansiyon</th><td contenteditable="true">&nbsp;</td></tr><tr><th>İlaç</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Vitaminler</th><td contenteditable="true">&nbsp;</td></tr></tbody></table><div style="display:flex; gap:10px;"><button class="action-btn" onclick="yeniSaglikSutunuEkle()">+ Sütun</button><button class="action-btn" style="border-color: #ff5555; color: #ff5555;" onclick="sonSaglikSutununuSil()">- Sil</button></div></div>
+                <div id="isler" class="tab-content"><table class="data-table"><thead><tr><th style="width:30px;">✔</th><th>Yapılacak İş</th><th style="width:40px;">-</th></tr></thead><tbody id="islerTablosu"></tbody></table><button class="action-btn" onclick="yeniIsSatiriEkle('')">+ Ekle</button></div>
+                <div id="harcama" class="tab-content"><table class="data-table"><thead><tr><th>Harcanan Şey</th><th>Fiyat</th><th style="width:40px;">-</th></tr></thead><tbody id="harcamaTablosu"></tbody></table><button class="action-btn" onclick="yeniJenerikSatirEkle('harcamaTablosu', 2)">+ Ekle</button></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // === DİL SÖZLÜĞÜ (i18n) ===
+        const dilSozlugu = {
+            tr: {
+                loginTop: "Giriş Yap", heroTitle: "Yaşamınızın Tamamını Tek Bir Yerden Yönetin", heroSub: "Zamanınızı, enerjinizi ve hedeflerinizi şansa bırakmayın. FG:Life, sıradan bir takvimin ötesine geçerek size özel bir dijital asistan sunar.", loginBoxTitle: "Hesabınıza Erişin",
+                planMonthly: "Aylık Plan", planYearly: "Yıllık Plan", saveText: "Yıllık 280 ₺ Tasarruf Edin!", feat1: "Sınırsız Günlük ve Takvim Kullanımı", feat2: "Detaylı Gıda ve Antrenman Takibi", feat3: "Ders, Harcama ve İş Planlaması", feat4: "FG:Life AI (Beta) Erişimi", signup: "Kayıt Ol ve Öde"
+            },
+            en: {
+                loginTop: "Log In", heroTitle: "Manage Your Entire Life From One Place", heroSub: "Don't leave your time, energy, and goals to chance. FG:Life goes beyond an ordinary calendar to offer you a personalized digital assistant.", loginBoxTitle: "Access Your Account",
+                planMonthly: "Monthly Plan", planYearly: "Annual Plan", saveText: "Save 280 ₺ Annually!", feat1: "Unlimited Diary & Calendar Use", feat2: "Detailed Diet & Workout Tracking", feat3: "Study, Expense & Task Planning", feat4: "FG:Life AI (Beta) Access", signup: "Sign Up & Pay"
+            }
+        };
+        let aktifDil = 'tr';
+
+        function dilDegistir() {
+            aktifDil = aktifDil === 'tr' ? 'en' : 'tr';
+            document.getElementById('langToggleBtn').innerText = aktifDil === 'tr' ? '🌐 EN' : '🌐 TR';
+            
+            // Metinleri Güncelle
+            document.getElementById('loginTopBtn').innerText = dilSozlugu[aktifDil].loginTop;
+            document.getElementById('heroTitle').innerText = dilSozlugu[aktifDil].heroTitle;
+            document.getElementById('heroSub').innerText = dilSozlugu[aktifDil].heroSub;
+            document.getElementById('loginBoxTitle').innerText = dilSozlugu[aktifDil].loginBoxTitle;
+            document.getElementById('planMonthlyTitle').innerText = dilSozlugu[aktifDil].planMonthly;
+            document.getElementById('planYearlyTitle').innerText = dilSozlugu[aktifDil].planYearly;
+            document.getElementById('t-save').innerText = dilSozlugu[aktifDil].saveText;
+            
+            let f1 = document.querySelectorAll('.t-feat1'); f1.forEach(el => el.innerText = dilSozlugu[aktifDil].feat1);
+            let f2 = document.querySelectorAll('.t-feat2'); f2.forEach(el => el.innerText = dilSozlugu[aktifDil].feat2);
+            let f3 = document.querySelectorAll('.t-feat3'); f3.forEach(el => el.innerText = dilSozlugu[aktifDil].feat3);
+            let f4 = document.querySelectorAll('.t-feat4'); f4.forEach(el => el.innerText = dilSozlugu[aktifDil].feat4);
+            let su = document.querySelectorAll('.t-signup'); su.forEach(el => el.innerText = dilSozlugu[aktifDil].signup);
+        }
+
+  
+       // === !!! BURAYA FIREBASE KONSOLUNDAN ALDIĞIN CONFIG BİLGİLERİNİ YAPIŞTIR !!! ===
+        const firebaseConfig = {
+            apiKey: "AIzaSyCZV2O5bFOY5zZFQeUAZjJWW5_IGkGbA-A",
+            authDomain: "fg-life-5bf30.firebaseapp.com",
+            projectId: "fg-life-5bf30",
+            storageBucket: "fg-life-5bf30.firebasestorage.app",
+            messagingSenderId: "556837296712",
+            appId: "1:556837296712:web:582feec8ad46d7a951567d"
+        };
+
+        
+        let auth, db, currentUser = null;
+        try { firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); } catch(e) { console.log("Firebase yerel modda."); }
+
+        let seciliTarihAnahtari = ""; let otomatikKayitZamanlayici;
+        const aylar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+        let gercekTarih = new Date(); let seciliAy = gercekTarih.getMonth(), seciliYil = gercekTarih.getFullYear();
+        let seciliFiyat = 0; let globalPlanlar = []; let globalOtomasyonlar = []; let kullaniciProfili = {};
+
+        function kartFormatla(i) { let v = i.value.replace(/\D/g, ''); i.value = v.match(/.{1,4}/g)?.join(' ') || v; }
+        function tarihFormatla(i) { let v = i.value.replace(/\D/g, ''); if(v.length > 2) v = v.substring(0,2) + '/' + v.substring(2,4); i.value = v; }
+        function temaUygula(t) { document.body.className = ''; if(t !== 'default') document.body.classList.add(t); localStorage.setItem('fglife_theme', t); }
+        function girisKutusunuAc() { document.getElementById('loginBox').style.display = document.getElementById('loginBox').style.display === 'block' ? 'none' : 'block'; }
+        function kayitVeOdemeAc(plan, fiyat) { document.getElementById('checkoutModal').style.display = 'flex'; document.getElementById('checkoutPlanText').innerText = plan + " Plan Seçildi - " + fiyat + " ₺"; seciliFiyat = fiyat; document.getElementById('payBtn').innerText = "Kayıt Ol ve " + fiyat + " ₺ Öde"; }
+        function googleIleOtomatikDoldur() { document.getElementById('regName').value = "Test Kullanıcı"; document.getElementById('regMail').value = "test" + Math.floor(Math.random() * 100) + "@fglife.com"; document.getElementById('regPass').value = "123456"; document.getElementById('ccName').value = "Test Kullanıcı"; }
+        
+        function firebaseKayitVeOdemeYap() {
+            let ad = document.getElementById('regName').value, mail = document.getElementById('regMail').value, pass = document.getElementById('regPass').value, kart = document.getElementById('ccNum').value, exp = document.getElementById('ccExp').value, cvv = document.getElementById('ccCvv').value;
+            if(!ad || !mail || !pass) return alert("Lütfen hesap bilgilerini doldurun."); if(kart.length < 19 || exp.length < 5 || !cvv) return alert("Lütfen kart bilgilerini eksiksiz girin.");
+            let [ay, yil] = exp.split('/'); let temizKart = kart.replace(/\s+/g, ''); let tamYil = "20" + yil; let fiyat = seciliFiyat.toFixed(1);
+            let btn = document.getElementById('payBtn'); btn.style.background = "#eab308"; btn.innerText = "Banka Onayı Bekleniyor..."; btn.style.pointerEvents = "none";
+
+            fetch('https://fglife-backend.onrender.com/api/odeme-baslat', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ad: ad.split(' ')[0], soyad: ad.split(' ').slice(1).join(' ') || 'Belirtilmedi', email: mail, kartNumarasi: temizKart, sonKullanmaAy: ay, sonKullanmaYil: tamYil, cvv: cvv, planFiyati: fiyat })
+            }).then(res => res.json()).then(data => {
+                if(data.basarili) {
+                    btn.style.background = "#22c55e"; btn.innerText = "Ödeme Alındı, Kaydediliyor...";
+                    if(auth) {
+                        auth.createUserWithEmailAndPassword(mail, pass).then((uc) => {
+                            currentUser = uc.user;
+                            db.collection("kullanicilar").doc(currentUser.uid).set({ ad: ad, mail: mail, isPremium: true, tel: "", kan: "", boy: "", kilo: "", cinsiyet: "", dogum: "", planlar: [], otomasyonlar: [] })
+                            .then(() => { setTimeout(() => { document.getElementById('checkoutModal').style.display = 'none'; uygulamayaGirisGoster(); }, 1000); });
+                        }).catch(e => { alert("Firebase Kayıt Hatası: " + e.message); sıfırlaButon(); });
+                    } else { uygulamayaGirisGoster(); }
+                } else { alert("iyzico Hata: " + data.mesaj); sıfırlaButon(); }
+            }).catch(err => { alert("Sunucuya bağlanılamadı."); sıfırlaButon(); });
+        }
+        function sıfırlaButon() { let b = document.getElementById('payBtn'); b.style.background = "#0ea5e9"; b.innerText = "Kayıt Ol ve Öde"; b.style.pointerEvents = "auto"; }
+
+        function firebaseGirisYap() {
+            let e = document.getElementById('loginEmail').value, p = document.getElementById('loginPass').value; if(!e || !p) return alert("Doldurun.");
+            if(auth) auth.signInWithEmailAndPassword(e, p).then((uc) => { currentUser = uc.user; uygulamayaGirisGoster(); }).catch(er => alert("Giriş Hatası: " + er.message));
+            else { currentUser = {uid:"testuser"}; uygulamayaGirisGoster(); }
+        }
+
+        function uygulamayaGirisGoster() {
+            document.getElementById('landingScreen').style.display = 'none'; document.getElementById('appContainer').style.display = 'flex';
+            let t = localStorage.getItem('fglife_theme'); if(t) temaUygula(t);
+            if(db && currentUser && currentUser.uid !== "testuser") {
+                db.collection("kullanicilar").doc(currentUser.uid).get().then((doc) => {
+                    if(doc.exists) {
+                        let v = doc.data(); kullaniciProfili = v; globalPlanlar = v.planlar || []; globalOtomasyonlar = v.otomasyonlar || [];
+                        document.getElementById('profAd').value = v.ad || ""; document.getElementById('profMail').value = v.mail || ""; document.getElementById('profTel').value = v.tel || "";
+                        document.getElementById('profKan').value = v.kan || ""; document.getElementById('profBoy').value = v.boy || ""; document.getElementById('profKilo').value = v.kilo || "";
+                        document.getElementById('profCinsiyet').value = v.cinsiyet || ""; document.getElementById('profDogum').value = v.dogum || "";
+                        ekranDegistir('calendarView', 'navCalendar'); takvimiOlustur();
+                    }
+                });
+            } else { ekranDegistir('calendarView', 'navCalendar'); takvimiOlustur(); }
+        }
+
+        function cikisYap() { if(auth) auth.signOut().then(()=>{location.reload();}); else location.reload(); }
+
+        ['input', 'focusout'].forEach(evt => { document.getElementById('appContainer').addEventListener(evt, function(e) { if(e.target.type !== 'date' && e.target.id !== 'aiChatInput' && !e.target.classList.contains('cc-input')) { clearTimeout(otomatikKayitZamanlayici); otomatikKayitZamanlayici = setTimeout(verileriBulutaKaydet, 800); } }); });
+
+        function verileriBulutaKaydet() {
+            if(document.getElementById('profileView').classList.contains('active')) {
+                kullaniciProfili.ad = document.getElementById('profAd').value; kullaniciProfili.tel = document.getElementById('profTel').value; kullaniciProfili.kan = document.getElementById('profKan').value; kullaniciProfili.boy = document.getElementById('profBoy').value; kullaniciProfili.kilo = document.getElementById('profKilo').value; kullaniciProfili.cinsiyet = document.getElementById('profCinsiyet').value; kullaniciProfili.dogum = document.getElementById('profDogum').value;
+                if(db && currentUser && currentUser.uid !== "testuser") db.collection("kullanicilar").doc(currentUser.uid).set(kullaniciProfili, {merge:true}); else localStorage.setItem('fglife_profil', JSON.stringify(kullaniciProfili));
+                bildirimGoster(); takvimiOlustur();
+            } else if(document.getElementById('dayDetailsView').classList.contains('active')) {
+                let kutular = document.getElementById('islerTablosu').querySelectorAll('input[type="checkbox"]'); kutular.forEach(k => { if(k.checked) k.setAttribute('checked', 'checked'); else k.removeAttribute('checked'); });
+                let oGununVerisi = { not: document.getElementById('gunlukMetin').value, gida: document.getElementById('gidaTablosu').innerHTML, ders: document.getElementById('dersTablosu').innerHTML, antrenman: document.getElementById('antrenmanTablosu').innerHTML, saglik: document.getElementById('saglikTablosu').innerHTML, isler: document.getElementById('islerTablosu').innerHTML, harcama: document.getElementById('harcamaTablosu').innerHTML, gunlukResimler: medyaVerileriniTopla('gunlukMedyalar'), antrenmanResimler: medyaVerileriniTopla('antrenmanMedyalar') };
+                if(db && currentUser && currentUser.uid !== "testuser") db.collection("kullanicilar").doc(currentUser.uid).collection("gunler").doc(seciliTarihAnahtari).set(oGununVerisi); else localStorage.setItem('fglife_gun_' + seciliTarihAnahtari, JSON.stringify(oGununVerisi));
+                bildirimGoster();
+            }
+        }
+        function bildirimGoster() { let b = document.getElementById('autoSaveIndicator'); b.classList.add('show'); setTimeout(() => { b.classList.remove('show'); }, 2500); }
+
+        function veritabaniListeleriGuncelle() { if(db && currentUser && currentUser.uid !== "testuser") db.collection("kullanicilar").doc(currentUser.uid).update({ planlar: globalPlanlar, otomasyonlar: globalOtomasyonlar }); else { localStorage.setItem('fglife_plan', JSON.stringify(globalPlanlar)); localStorage.setItem('fglife_auto', JSON.stringify(globalOtomasyonlar)); } }
+        function planEkle() { let t = document.getElementById('planTarih').value, m = document.getElementById('planMetin').value; if(!t || !m) return; globalPlanlar.push({tarih: t, metin: m}); veritabaniListeleriGuncelle(); planListele(); takvimiOlustur(); }
+        function planListele() { let h = ""; globalPlanlar.forEach((p, i) => { h += `<div class="search-result-item" style="display:flex; justify-content:space-between;"><span>📅 ${p.tarih} - <b>${p.metin}</b></span><button style="color:red; background:none; border:none;" onclick="globalPlanlar.splice(${i},1); veritabaniListeleriGuncelle(); planListele(); takvimiOlustur();">Sil</button></div>`; }); document.getElementById('planList').innerHTML = h; }
+        function otomasyonEkle() { let k = document.getElementById('autoKisim').value, s = document.getElementById('autoSiklik').value, m = document.getElementById('autoMetin').value; if(!m) return; globalOtomasyonlar.push({kisim: k, siklik: s, metin: m}); veritabaniListeleriGuncelle(); otomasyonListele(); }
+        function otomasyonListele() { let h = ""; globalOtomasyonlar.forEach((o, i) => { let sMetin = o.siklik==='hergun'?'Her Gün': o.siklik==='haftaici'?'Hafta İçi': o.siklik==='haftasonu'?'Hafta Sonu': 'Haftanın ' + o.siklik + '. Günü'; h += `<div style="background:rgba(255,255,255,0.1); padding:10px; border-radius:5px; margin-bottom:5px; display:flex; justify-content:space-between;"><span>${sMetin} -> Kısım: ${o.kisim} -> <b>${o.metin}</b></span><button style="color:red; background:none; border:none;" onclick="globalOtomasyonlar.splice(${i},1); veritabaniListeleriGuncelle(); otomasyonListele();">Sil</button></div>`; }); document.getElementById('autoList').innerHTML = h; }
+
+        function aramaYap() {
+            let kelime = document.getElementById('searchInput').value.toLowerCase(); let siralama = document.getElementById('searchSort').value; let sonuclar = [];
+            if(db && currentUser && currentUser.uid !== "testuser") { db.collection("kullanicilar").doc(currentUser.uid).collection("gunler").get().then((q) => { q.forEach((doc) => { let v = JSON.stringify(doc.data()).toLowerCase(); if(v.includes(kelime)) { let p = doc.id.split('-'); let ts = new Date(`${p[0]} ${aylar.indexOf(p[1])+1} ${p[2]}`).getTime(); sonuclar.push({ key: doc.id, metin: `${p[2]} ${p[1]} ${p[0]}`, ts: ts, parcalar: p }); } }); sonuclariEkranaBas(sonuclar, siralama); });
+            } else { for(let i=0; i<localStorage.length; i++) { let key = localStorage.key(i); if(key.startsWith('fglife_gun_')) { let v = localStorage.getItem(key).toLowerCase(); if(v.includes(kelime)) { let t = key.replace('fglife_gun_', ''); let p = t.split('-'); let ts = new Date(`${p[0]} ${aylar.indexOf(p[1])+1} ${p[2]}`).getTime(); sonuclar.push({ key: t, metin: `${p[2]} ${p[1]} ${p[0]}`, ts: ts, parcalar: p }); } } } sonuclariEkranaBas(sonuclar, siralama); }
+        }
+        function sonuclariEkranaBas(sonuclar, siralama) { sonuclar.sort((a,b) => siralama === 'new' ? b.ts - a.ts : a.ts - b.ts); let HTML = sonuclar.length === 0 ? "<p style='color:#aaa;'>Sonuç bulunamadı.</p>" : ""; sonuclar.forEach(s => { HTML += `<div class="search-result-item" onclick="gunDetayiAc(${s.parcalar[2]}, '${s.parcalar[1]}', ${s.parcalar[0]})">🗓 ${s.metin} - Kayıtlarda bulundu. Tıklayın.</div>`; }); document.getElementById('searchResults').innerHTML = HTML; }
+
+        function ekranDegistir(id, btnId) { let pnl = document.getElementsByClassName('glass-panel'); for(let i=0; i<pnl.length; i++) pnl[i].classList.remove('active'); document.getElementById(id).classList.add('active'); let b = document.getElementsByClassName("sidebar-btn"); for(let i=0; i<b.length; i++) b[i].classList.remove("active"); if(btnId) document.getElementById(btnId).classList.add("active"); if(id === 'autoView') otomasyonListele(); if(id === 'planView') planListele(); }
+
+        function takvimiOlustur() {
+            document.getElementById('currentMonthYear').innerText = `${aylar[seciliAy]} ${seciliYil}`; let takvimAlani = document.getElementById('calendarDays'); let ilkGun = new Date(seciliYil, seciliAy, 1).getDay(); ilkGun = ilkGun === 0 ? 6 : ilkGun - 1; let gunSayisi = new Date(seciliYil, seciliAy + 1, 0).getDate();
+            let bMonth = -1, bDay = -1; if(kullaniciProfili.dogum) { let p = kullaniciProfili.dogum.split('-'); if(p.length===3){ bMonth = parseInt(p[1])-1; bDay = parseInt(p[2]); } }
+            let html = `<div class="day-name">Pzt</div><div class="day-name">Sal</div><div class="day-name">Çar</div><div class="day-name">Per</div><div class="day-name">Cum</div><div class="day-name">Cmt</div><div class="day-name">Paz</div>`;
+            for(let i=0; i<ilkGun; i++) html += `<div class="calendar-day empty"></div>`;
+            for(let i=1; i<=gunSayisi; i++) {
+                let objTarih = `${seciliYil}-${String(seciliAy+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`; let hasPlan = globalPlanlar.some(p => p.tarih === objTarih); let planHtml = hasPlan ? `<div class="plan-dot"></div>` : '';
+                let isBday = (seciliAy === bMonth && i === bDay); let bdayHtml = isBday ? `<div class="bday-dot" title="Doğum Gününüz!">🎂</div>` : '';
+                html += `<div class="calendar-day" onclick="gunDetayiAc(${i}, '${aylar[seciliAy]}', ${seciliYil})">${i}${planHtml}${bdayHtml}</div>`;
+            }
+            takvimAlani.innerHTML = html;
+        }
+        function oncekiAy() { seciliAy--; if(seciliAy < 0) { seciliAy = 11; seciliYil--; } takvimiOlustur(); }
+        function sonrakiAy() { seciliAy++; if(seciliAy > 11) { seciliAy = 0; seciliYil++; } takvimiOlustur(); }
+        function tariheGit() { let g = parseInt(document.getElementById('gtGun').value), a = document.getElementById('gtAy').value.trim(), y = parseInt(document.getElementById('gtYil').value); let ayIndex = aylar.findIndex(ay => ay.toLowerCase() === a.toLowerCase()); if(ayIndex !== -1 && y) { seciliAy = ayIndex; seciliYil = y; document.getElementById('goToDateModal').style.display = 'none'; ekranDegistir('calendarView', 'navCalendar'); takvimiOlustur(); if(g && g>0 && g<=31) gunDetayiAc(g, aylar[seciliAy], seciliYil); } else alert("Geçerli bir ay ve yıl girin."); }
+
+        function satirSil(btn) { btn.closest('tr').remove(); verileriBulutaKaydet(); }
+        function yeniJenerikSatirEkle(tId, sSayisi, data=[]) { let t = document.getElementById(tId); let tr = document.createElement('tr'); let icerik = ""; for(let i=0; i<sSayisi; i++) icerik += `<td contenteditable="true">${data[i] || '&nbsp;'}</td>`; icerik += `<td><button class="delete-btn" onclick="satirSil(this)">✖</button></td>`; tr.innerHTML = icerik; t.appendChild(tr); verileriBulutaKaydet(); }
+        function yeniIsSatiriEkle(m) { let t = document.getElementById('islerTablosu'); let tr = document.createElement('tr'); tr.innerHTML = `<td style="text-align:center;"><input type="checkbox" onchange="verileriBulutaKaydet()"></td><td contenteditable="true">${m || '&nbsp;'}</td><td><button class="delete-btn" onclick="satirSil(this)">✖</button></td>`; t.appendChild(tr); verileriBulutaKaydet(); }
+        function yeniSaglikSutunuEkle() { let satirlar = document.getElementById('saglikTablosu').getElementsByTagName('tr'); for(let i=0; i<satirlar.length; i++) { let td = document.createElement('td'); td.setAttribute('contenteditable', 'true'); td.innerHTML = '&nbsp;'; satirlar[i].appendChild(td); } verileriBulutaKaydet(); }
+        function sonSaglikSutununuSil() { let satirlar = document.getElementById('saglikTablosu').getElementsByTagName('tr'); if(satirlar[0].children.length > 1) { for(let i=0; i<satirlar.length; i++) { satirlar[i].removeChild(satirlar[i].lastChild); } verileriBulutaKaydet(); } }
+        function yeniMedyaEkle(cId) { document.getElementById(cId).insertAdjacentHTML('beforeend', `<div class="medya-item"><button class="del-medya" onclick="this.closest('.medya-item').remove(); verileriBulutaKaydet();">✖</button><input type="file" accept="image/*" style="color:white;" onchange="resimiOnizle(event, this)"><img class="preview-img" style="display:none;"><input type="text" placeholder="Açıklama yaz..." oninput="verileriBulutaKaydet()"></div>`); verileriBulutaKaydet(); }
+        function resimiOnizle(e, input) { let img = input.nextElementSibling; let o = new FileReader(); o.onload = function() { img.src = o.result; img.style.display = 'block'; verileriBulutaKaydet(); }; if(e.target.files[0]) o.readAsDataURL(e.target.files[0]); }
+        function medyaVerileriniTopla(cId) { let medyalar = []; let items = document.getElementById(cId).getElementsByClassName('medya-item'); for(let i=0; i<items.length; i++) { let img = items[i].querySelector('img').src; let not = items[i].querySelector('input[type="text"]').value; if((img && img !== location.href) || not) medyalar.push({ resim: img, not: not }); } return medyalar; }
+        function medyalarıCiz(dizi, cId) { let c = document.getElementById(cId); c.innerHTML = ""; if(!dizi) return; dizi.forEach(m => { c.insertAdjacentHTML('beforeend', `<div class="medya-item"><button class="del-medya" onclick="this.closest('.medya-item').remove(); verileriBulutaKaydet();">✖</button><input type="file" accept="image/*" style="color:white;" onchange="resimiOnizle(event, this)"><img class="preview-img" src="${m.resim}" style="display: ${m.resim && m.resim !== location.href ? 'block' : 'none'};"><input type="text" value="${m.not || ''}" placeholder="Açıklama yaz..." oninput="verileriBulutaKaydet()"></div>`); }); }
+
+        function gunDetayiAc(gun, ayIsmi, yil) {
+            ekranDegistir('dayDetailsView'); seciliTarihAnahtari = `${yil}-${ayIsmi}-${gun}`; document.getElementById('selectedDateTitle').innerText = `${gun} ${ayIsmi} ${yil}`;
+            document.getElementById('gidaTablosu').innerHTML = ""; document.getElementById('dersTablosu').innerHTML = ""; document.getElementById('antrenmanTablosu').innerHTML = ""; document.getElementById('islerTablosu').innerHTML = ""; document.getElementById('harcamaTablosu').innerHTML = ""; 
+
+            let gunuYukle = function(v) {
+                if(v) {
+                    document.getElementById('gunlukMetin').value = v.not || "";
+                    if(v.gida) document.getElementById('gidaTablosu').innerHTML = v.gida; else yeniJenerikSatirEkle('gidaTablosu', 5);
+                    if(v.ders) document.getElementById('dersTablosu').innerHTML = v.ders; else yeniJenerikSatirEkle('dersTablosu', 6);
+                    if(v.antrenman) document.getElementById('antrenmanTablosu').innerHTML = v.antrenman; else yeniJenerikSatirEkle('antrenmanTablosu', 3);
+                    if(v.isler) document.getElementById('islerTablosu').innerHTML = v.isler; else yeniIsSatiriEkle("");
+                    if(v.harcama) document.getElementById('harcamaTablosu').innerHTML = v.harcama; else yeniJenerikSatirEkle('harcamaTablosu', 2);
+                    if(v.saglik) document.getElementById('saglikTablosu').innerHTML = v.saglik; else document.getElementById('saglikTablosu').innerHTML = `<tr><th>Saat</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Şeker</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Tansiyon</th><td contenteditable="true">&nbsp;</td></tr><tr><th>İlaç</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Vitaminler</th><td contenteditable="true">&nbsp;</td></tr>`;
+                    medyalarıCiz(v.gunlukResimler, 'gunlukMedyalar'); medyalarıCiz(v.antrenmanResimler, 'antrenmanMedyalar');
+                } else {
+                    document.getElementById('gunlukMetin').value = ""; document.getElementById('gunlukMedyalar').innerHTML = ""; document.getElementById('antrenmanMedyalar').innerHTML = "";
+                    document.getElementById('saglikTablosu').innerHTML = `<tr><th>Saat</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Şeker</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Tansiyon</th><td contenteditable="true">&nbsp;</td></tr><tr><th>İlaç</th><td contenteditable="true">&nbsp;</td></tr><tr><th>Vitaminler</th><td contenteditable="true">&nbsp;</td></tr>`;
+                    let dt = new Date(yil, aylar.indexOf(ayIsmi), gun); let dayOfWeek = dt.getDay(); let aIsler = false, aGida = false, aDers = false, aAntrenman = false, aHarcama = false;
+                    globalOtomasyonlar.forEach(o => {
+                        let apply = false; if(o.siklik === 'hergun') apply = true; else if(o.siklik === 'text') apply = true;
+                        if(apply) { if(o.kisim === 'isler') { yeniIsSatiriEkle(o.metin); aIsler = true; } else if(o.kisim === 'gida') { yeniJenerikSatirEkle('gidaTablosu', 5, [o.metin]); aGida = true; } else if(o.kisim === 'ders') { yeniJenerikSatirEkle('dersTablosu', 6, [o.metin]); aDers = true; } else if(o.kisim === 'antrenman') { yeniJenerikSatirEkle('antrenmanTablosu', 3, [o.metin]); aAntrenman = true; } else if(o.kisim === 'harcama') { yeniJenerikSatirEkle('harcamaTablosu', 2, [o.metin]); aHarcama = true; } }
+                    });
+                    if(!aIsler) yeniIsSatiriEkle(""); if(!aGida) yeniJenerikSatirEkle('gidaTablosu', 5); if(!aDers) yeniJenerikSatirEkle('dersTablosu', 6); if(!aAntrenman) yeniJenerikSatirEkle('antrenmanTablosu', 3); if(!aHarcama) yeniJenerikSatirEkle('harcamaTablosu', 2);
+                }
+            };
+            if(db && currentUser && currentUser.uid !== "testuser") db.collection("kullanicilar").doc(currentUser.uid).collection("gunler").doc(seciliTarihAnahtari).get().then(doc => { if(doc.exists) gunuYukle(doc.data()); else gunuYukle(null); });
+            else { let kv = localStorage.getItem('fglife_gun_' + seciliTarihAnahtari); gunuYukle(kv ? JSON.parse(kv) : null); }
+        }
+        function sekmeDegistir(e, sekmeId) { let icerikler = document.getElementsByClassName("tab-content"); for(let i=0; i<icerikler.length; i++) icerikler[i].classList.remove("active"); let butonlar = document.getElementsByClassName("tab-btn"); for(let i=0; i<butonlar.length; i++) butonlar[i].classList.remove("active"); document.getElementById(sekmeId).classList.add("active"); e.currentTarget.classList.add("active"); }
+
+        function aiSohbetGonder() {
+            let input = document.getElementById('aiChatInput'); let mesaj = input.value.trim(); if(!mesaj) return;
+            let chatBox = document.getElementById('aiChatBox'); chatBox.innerHTML += `<div class="chat-bubble user-msg">${mesaj}</div>`; input.value = ""; chatBox.scrollTop = chatBox.scrollHeight;
+            let typingId = "typing-" + Date.now(); chatBox.innerHTML += `<div class="chat-bubble ai-msg" id="${typingId}"><i>Analiz ediliyor...</i></div>`; chatBox.scrollTop = chatBox.scrollHeight;
+            setTimeout(() => { document.getElementById(typingId).remove(); let cevap = aiCevapUret(mesaj.toLowerCase()); chatBox.innerHTML += `<div class="chat-bubble ai-msg">${cevap}</div>`; chatBox.scrollTop = chatBox.scrollHeight; }, 1500);
+        }
+        function aiCevapUret(mesaj) {
+            let ad = kullaniciProfili.ad ? kullaniciProfili.ad.split(' ')[0] : "şampiyon";
+            if(mesaj.includes("merhaba") || mesaj.includes("selam")) return `Merhaba ${ad}! Bugün senin için ne yapabilirim?`;
+            else if(mesaj.includes("bugün nasılım")) return `Verilerine göz atıyorum ${ad}... Her şey harika görünüyor!`;
+            else return `Seni anlıyorum ${ad}. FG:Life AI gelişmeye devam ediyor!`;
+        }
+    </script>
+</body>
+</html>
